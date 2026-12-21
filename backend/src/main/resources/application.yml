@@ -1,0 +1,85 @@
+spring:
+  application:
+    name: tomato-live
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  datasource:
+    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/tomato_live?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}
+    username: ${DATABASE_USER:tomato}
+    password: ${DATABASE_PASSWORD:tomato_dev_password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 10000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev_only_tomato_live_jwt_secret_key_change_in_prod_min_32_bytes!}
+    ttl-minutes: ${JWT_TTL_MINUTES:1440}
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+    replay-tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
+  eval:
+    enabled: ${EVAL_ENDPOINTS_ENABLED:true}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  dispatch:
+    initial-radius-km: 3.0
+    max-attempts: 8
+    offer-ttl-seconds: 30
+
+logging:
+  pattern:
+    console: "%d{ISO8601} %-5level [%X{trace_id:-none}] %logger{36} - %msg%n"

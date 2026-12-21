@@ -1,0 +1,13 @@
+app:
+  eval:
+    enabled: ${EVAL_ENDPOINTS_ENABLED:false}
+
+management:
+  health:
+    redis:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.tomato.live: INFO

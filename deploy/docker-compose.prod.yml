@@ -1,0 +1,119 @@
+# Contabo-safe production stack for shared VPS servers.
+# - MySQL & Redis expose ZERO ports on the host (isolated tomato-internal network).
+# - Backend & Frontend bind ONLY to 127.0.0.1 on configurable non-default ports.
+# - Memory limits protect other applications already running on your Contabo server.
+# - Use either your existing host Nginx/Caddy (see nginx-host-snippet.conf / Caddyfile)
+#   OR start bundled Caddy with: docker compose -f docker-compose.prod.yml --profile with-caddy up -d
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=100
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tomato_live}
+      MYSQL_USER: ${MYSQL_USER:-tomato}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - tomato_prod_mysql:/var/lib/mysql
+    networks:
+      - tomato-internal
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$REDIS_PASSWORD\" --maxmemory 192mb --maxmemory-policy noeviction"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    volumes:
+      - tomato_prod_redis:/data
+    networks:
+      - tomato-internal
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-tomato_live}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DATABASE_USER: ${MYSQL_USER:-tomato}
+      DATABASE_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>=32 chars) in .env}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-1440}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+      EVAL_ENDPOINTS_ENABLED: ${EVAL_ENDPOINTS_ENABLED:-true}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:5173}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+UseG1GC"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-18080}:8080"
+    networks:
+      - tomato-internal
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["with-caddy"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/dist:/srv/frontend:ro
+      - tomato_caddy_data:/data
+      - tomato_caddy_config:/config
+    networks:
+      - tomato-internal
+    mem_limit: 128m
+
+networks:
+  tomato-internal:
+    driver: bridge
+
+volumes:
+  tomato_prod_mysql:
+  tomato_prod_redis:
+  tomato_caddy_data:
+  tomato_caddy_config:

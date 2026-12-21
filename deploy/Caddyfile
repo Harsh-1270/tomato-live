@@ -1,0 +1,25 @@
+# Used if running bundled Caddy (--profile with-caddy) or copy into existing Contabo Caddyfile.
+{$DOMAIN} {
+    handle /api/* {
+        reverse_proxy backend:8080 {
+            flush_interval -1
+        }
+    }
+    handle /docs* {
+        reverse_proxy backend:8080
+    }
+    handle /swagger-ui/* {
+        reverse_proxy backend:8080
+    }
+    handle /v3/api-docs/* {
+        reverse_proxy backend:8080
+    }
+    handle /actuator/health {
+        reverse_proxy backend:8080
+    }
+    handle {
+        root * /srv/frontend
+        try_files {path} /index.html
+        file_server
+    }
+}
