@@ -10,7 +10,7 @@ spring:
     serialization:
       write-dates-as-timestamps: false
   datasource:
-    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/tomato_live?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}
+    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/tomato_live?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}
     username: ${DATABASE_USER:tomato}
     password: ${DATABASE_PASSWORD:tomato_dev_password}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -63,6 +63,9 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    redis:
+      enabled: ${REDIS_HEALTH_ENABLED:false}
 
 app:
   jwt:

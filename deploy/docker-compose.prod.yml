@@ -61,7 +61,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DATABASE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-tomato_live}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DATABASE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-tomato_live}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
       DATABASE_USER: ${MYSQL_USER:-tomato}
       DATABASE_PASSWORD: ${MYSQL_PASSWORD}
       REDIS_HOST: redis
