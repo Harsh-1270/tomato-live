@@ -1,6 +1,6 @@
 # Tomato Live — Order Dispatch & Live Tracking Backend
 
-> **Status:** Day 1 complete (Foundation, Auth, OpenAPI `/docs`, Eval Hook, Order State Machine, Idempotency, Signed Payment Webhook).
+> **Status:** Day 2 complete (Redis GEO 5s pings, 60s offline sweeper, MySQL 8 `SKIP LOCKED` dispatch worker, lock-ordered accept with `NOW(6)`, batching, surge, Lua rate limiter, and G1 race tests).
 
 ## Structure
 - `backend/` — Java + Spring Boot 3.3 (Maven) modular monolith

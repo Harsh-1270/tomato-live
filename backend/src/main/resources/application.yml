@@ -80,8 +80,26 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   dispatch:
     initial-radius-km: 3.0
-    max-attempts: 8
+    max-attempts: 20
     offer-ttl-seconds: 30
+    worker-enabled: true
+    poll-interval-ms: 500
+    batch-size: 20
+    lease-seconds: 10
+    batch-max-pickup-km: 1.5
+    batch-max-detour-km: 2.0
+  location:
+    offline-threshold-seconds: 60
+    sweep-interval-ms: 10000
+    flush-interval-ms: 20000
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    location-refill-per-sec: 10.0
+    location-burst: 20
+    orders-refill-per-sec: 30.0
+    orders-burst: 60
+    default-refill-per-sec: 60.0
+    default-burst: 120
 
 logging:
   pattern:

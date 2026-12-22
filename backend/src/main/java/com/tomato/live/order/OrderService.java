@@ -10,12 +10,19 @@ import com.tomato.live.common.IdGenerator;
 import com.tomato.live.common.error.ApiException;
 import com.tomato.live.common.error.ErrorCode;
 import com.tomato.live.common.security.JwtPrincipal;
+import com.tomato.live.dispatch.DispatchOffer;
+import com.tomato.live.dispatch.DispatchOfferRepository;
+import com.tomato.live.dispatch.OrderReadyEvent;
+import com.tomato.live.location.LocationStore;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -37,8 +44,11 @@ public class OrderService {
     private final OrderEventRepository orderEventRepository;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final DispatchJobRepository dispatchJobRepository;
+    private final DispatchOfferRepository dispatchOfferRepository;
     private final ActorRepository actorRepository;
     private final RiderRepository riderRepository;
+    private final LocationStore locationStore;
+    private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final AppProperties properties;
     private final Clock clock;
@@ -49,8 +59,11 @@ public class OrderService {
             OrderEventRepository orderEventRepository,
             IdempotencyKeyRepository idempotencyKeyRepository,
             DispatchJobRepository dispatchJobRepository,
+            DispatchOfferRepository dispatchOfferRepository,
             ActorRepository actorRepository,
             RiderRepository riderRepository,
+            LocationStore locationStore,
+            ApplicationEventPublisher eventPublisher,
             ObjectMapper objectMapper,
             AppProperties properties,
             Clock clock,
@@ -60,8 +73,11 @@ public class OrderService {
         this.orderEventRepository = orderEventRepository;
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.dispatchJobRepository = dispatchJobRepository;
+        this.dispatchOfferRepository = dispatchOfferRepository;
         this.actorRepository = actorRepository;
         this.riderRepository = riderRepository;
+        this.locationStore = locationStore;
+        this.eventPublisher = eventPublisher;
         this.objectMapper = objectMapper;
         this.properties = properties;
         this.clock = clock;
@@ -208,6 +224,8 @@ public class OrderService {
                             now
                     ));
                 }
+                // Wake-up doorbell fires strictly AFTER transaction commits (DispatchWorker)
+                eventPublisher.publishEvent(new OrderReadyEvent(orderId));
             }
             case PICKED_UP -> order.markPickedUp(now);
             case DELIVERED -> {
@@ -223,6 +241,11 @@ public class OrderService {
                 });
                 if (previous == OrderStatus.READY) {
                     releaseAssignedRiderCapacity(order, now);
+                    // Cancel any active pending dispatch offers for this order (order->riders->offers lock order)
+                    for (DispatchOffer offer : dispatchOfferRepository.findPendingByOrderIdForUpdate(orderId)) {
+                        offer.cancel(now);
+                        dispatchOfferRepository.saveAndFlush(offer);
+                    }
                 }
             }
             default -> throw new ApiException(ErrorCode.INVALID_STATE_TRANSITION, "Unsupported target status: " + targetStatus);
@@ -278,16 +301,28 @@ public class OrderService {
     }
 
     private void releaseAssignedRiderCapacity(Order order, Instant now) {
-        if (order.getAssignedRiderId() == null) {
+        String riderId = order.getAssignedRiderId();
+        if (riderId == null) {
             return;
         }
-        riderRepository.findByIdForUpdate(order.getAssignedRiderId()).ifPresent(rider -> {
+        riderRepository.findByIdForUpdate(riderId).ifPresent(rider -> {
             if (rider.getActiveOrders() > 0) {
                 rider.setActiveOrders(rider.getActiveOrders() - 1);
                 rider.setUpdatedAt(now);
                 riderRepository.save(rider);
             }
         });
+        String orderId = order.getId();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    locationStore.removeActiveOrder(riderId, orderId);
+                }
+            });
+        } else {
+            locationStore.removeActiveOrder(riderId, orderId);
+        }
     }
 
     private Optional<OrderDtos.CreateOrderResult> findReplay(String actorId, String key, String requestHash) {

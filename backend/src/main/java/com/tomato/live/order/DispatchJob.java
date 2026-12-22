@@ -87,4 +87,58 @@ public class DispatchJob {
         this.lockedUntil = null;
         this.lockedBy = null;
     }
+
+    public void claim(String workerId, Instant leaseUntil, Instant now) {
+        this.lockedBy = workerId;
+        this.lockedUntil = leaseUntil;
+        this.updatedAt = now;
+    }
+
+    public void scheduleWaitingOffer(Instant expiresAt, int priority, double radiusKm, Instant now) {
+        this.status = DispatchJobStatus.WAITING_OFFER;
+        this.attempt += 1;
+        this.priority = priority;
+        this.radiusKm = radiusKm;
+        this.nextAttemptAt = expiresAt;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = null;
+        this.updatedAt = now;
+    }
+
+    public void rescheduleWaitingOffer(Instant expiresAt, Instant now) {
+        this.status = DispatchJobStatus.WAITING_OFFER;
+        this.nextAttemptAt = expiresAt;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.updatedAt = now;
+    }
+
+    public void scheduleRetry(Instant nextAttemptAt, int priority, double radiusKm, String reason, Instant now) {
+        this.status = DispatchJobStatus.PENDING;
+        this.attempt += 1;
+        this.priority = priority;
+        this.radiusKm = radiusKm;
+        this.nextAttemptAt = nextAttemptAt;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = reason != null && reason.length() > 500 ? reason.substring(0, 500) : reason;
+        this.updatedAt = now;
+    }
+
+    public void markExhausted(String reason, Instant now) {
+        this.status = DispatchJobStatus.EXHAUSTED;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.lastError = reason != null && reason.length() > 500 ? reason.substring(0, 500) : reason;
+        this.updatedAt = now;
+    }
+
+    public void wakeUp(Instant now) {
+        this.status = DispatchJobStatus.PENDING;
+        this.nextAttemptAt = now;
+        this.lockedBy = null;
+        this.lockedUntil = null;
+        this.updatedAt = now;
+    }
 }
