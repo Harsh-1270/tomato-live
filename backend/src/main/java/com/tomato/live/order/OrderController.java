@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/orders")
 @Tag(name = "Orders", description = "Idempotent order creation, lookup, and state-machine transitions")
@@ -18,6 +20,14 @@ public class OrderController {
 
     public OrderController(OrderService orderService) {
         this.orderService = orderService;
+    }
+
+    @GetMapping
+    @Operation(summary = "List orders scoped to the authenticated actor's role")
+    public ResponseEntity<List<OrderDtos.OrderResponse>> listOrders(
+            @AuthenticationPrincipal JwtPrincipal principal
+    ) {
+        return ResponseEntity.ok(orderService.listMyOrders(principal));
     }
 
     @PostMapping

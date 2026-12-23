@@ -12,7 +12,9 @@ public record AppProperties(
         Cors cors,
         Dispatch dispatch,
         Location location,
-        RateLimit rateLimit
+        RateLimit rateLimit,
+        Ai ai,
+        Admin admin
 ) {
     public record Jwt(String secret, long ttlMinutes) {}
     public record Payment(String webhookSecret, long replayToleranceSeconds) {}
@@ -42,5 +44,19 @@ public record AppProperties(
             int ordersBurst,
             double defaultRefillPerSec,
             int defaultBurst
+    ) {}
+    public record Ai(
+            String provider,
+            String geminiApiKey,
+            String geminiModel,
+            String openaiCompatBaseUrl,
+            String openaiCompatApiKey,
+            String openaiCompatModel,
+            int timeoutSeconds
+    ) {}
+    public record Admin(
+            String email,
+            String password,
+            String name
     ) {}
 }

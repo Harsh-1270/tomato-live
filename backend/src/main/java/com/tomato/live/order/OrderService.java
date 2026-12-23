@@ -14,6 +14,7 @@ import com.tomato.live.dispatch.DispatchOffer;
 import com.tomato.live.dispatch.DispatchOfferRepository;
 import com.tomato.live.dispatch.OrderReadyEvent;
 import com.tomato.live.location.LocationStore;
+import com.tomato.live.tracking.EtaCalculator;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,7 @@ public class OrderService {
     private final ActorRepository actorRepository;
     private final RiderRepository riderRepository;
     private final LocationStore locationStore;
+    private final EtaCalculator etaCalculator;
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final AppProperties properties;
@@ -63,6 +65,7 @@ public class OrderService {
             ActorRepository actorRepository,
             RiderRepository riderRepository,
             LocationStore locationStore,
+            EtaCalculator etaCalculator,
             ApplicationEventPublisher eventPublisher,
             ObjectMapper objectMapper,
             AppProperties properties,
@@ -77,6 +80,7 @@ public class OrderService {
         this.actorRepository = actorRepository;
         this.riderRepository = riderRepository;
         this.locationStore = locationStore;
+        this.etaCalculator = etaCalculator;
         this.eventPublisher = eventPublisher;
         this.objectMapper = objectMapper;
         this.properties = properties;
@@ -198,6 +202,17 @@ public class OrderService {
         return toResponse(order);
     }
 
+    @Transactional(readOnly = true)
+    public List<OrderDtos.OrderResponse> listMyOrders(JwtPrincipal principal) {
+        List<Order> orders = switch (principal.role()) {
+            case ADMIN -> orderRepository.findTop100ByOrderByCreatedAtDesc();
+            case CUSTOMER -> orderRepository.findByCustomerIdOrderByCreatedAtDesc(principal.actorId());
+            case RESTAURANT -> orderRepository.findByRestaurantIdOrderByCreatedAtDesc(principal.actorId());
+            case RIDER -> orderRepository.findByAssignedRiderIdOrderByUpdatedAtDesc(principal.actorId());
+        };
+        return orders.stream().map(this::toResponse).toList();
+    }
+
     /**
      * Global lock order: orders -> riders -> dispatch_offers (prevents deadlocks permanently).
      */
@@ -264,6 +279,9 @@ public class OrderService {
                 now
         ));
 
+        OrderStatusChangedEvent statusEvt = new OrderStatusChangedEvent(orderId, previous, targetStatus, order.getAssignedRiderId(), now);
+        afterCommit(() -> eventPublisher.publishEvent(statusEvt));
+
         return toResponse(order);
     }
 
@@ -297,6 +315,8 @@ public class OrderService {
                 "{\"event_id\":\"" + escapeJson(eventId) + "\",\"amount\":\"" + amount.toPlainString() + "\"}",
                 now
         ));
+        OrderStatusChangedEvent statusEvt = new OrderStatusChangedEvent(orderId, OrderStatus.PLACED, OrderStatus.ACCEPTED, null, now);
+        afterCommit(() -> eventPublisher.publishEvent(statusEvt));
         return order;
     }
 
@@ -416,8 +436,25 @@ public class OrderService {
         }
     }
 
+    private static void afterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
     public OrderDtos.OrderResponse toResponse(Order o) {
         List<OrderDtos.OrderItem> items = readItems(o.getItemsJson());
+        LocationStore.RiderLocation loc = o.getAssignedRiderId() != null
+                ? locationStore.getRiderLocation(o.getAssignedRiderId()).orElse(null)
+                : null;
+        int etaSec = etaCalculator.estimate(o, loc, Instant.now(clock)).etaSeconds();
         return new OrderDtos.OrderResponse(
                 o.getId(),
                 o.getStatus(),
@@ -431,7 +468,7 @@ public class OrderService {
                 new OrderDtos.Coordinates(o.getDropLat(), o.getDropLng()),
                 o.getPrepTimeMinutes(),
                 o.getNotes(),
-                null, // Live ETA populated on Day 3
+                etaSec,
                 o.getPlacedAt(),
                 o.getAcceptedAt(),
                 o.getReadyAt(),

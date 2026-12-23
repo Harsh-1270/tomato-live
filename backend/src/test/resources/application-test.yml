@@ -53,3 +53,15 @@ app:
     orders-burst: 60
     default-refill-per-sec: 60.0
     default-burst: 120
+  ai:
+    provider: gemini
+    gemini-api-key: ""
+    gemini-model: gemini-2.5-flash
+    openai-compat-base-url: https://api.groq.com/openai/v1
+    openai-compat-api-key: ""
+    openai-compat-model: llama-3.3-70b-versatile
+    timeout-seconds: 5
+  admin:
+    email: ""
+    password: ""
+    name: Tomato Ops Admin

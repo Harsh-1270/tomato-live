@@ -26,4 +26,14 @@ public interface OrderRepository extends JpaRepository<Order, String> {
 
     @Query("SELECT o FROM Order o WHERE o.assignedRiderId IN :riderIds AND o.status IN ('READY', 'PICKED_UP')")
     List<Order> findActiveByAssignedRiderIds(@Param("riderIds") Collection<String> riderIds);
+
+    List<Order> findTop100ByOrderByCreatedAtDesc();
+
+    List<Order> findByStatusIn(Collection<OrderStatus> statuses);
+
+    List<Order> findByCustomerIdOrderByCreatedAtDesc(String customerId);
+
+    List<Order> findByRestaurantIdOrderByCreatedAtDesc(String restaurantId);
+
+    List<Order> findByAssignedRiderIdOrderByUpdatedAtDesc(String riderId);
 }

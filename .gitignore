@@ -18,6 +18,10 @@ dist-ssr/
 .env.*
 !.env.example
 !deploy/.env.example
+application-local.yml
+application-local.properties
+**/application-local.yml
+**/application-local.properties
 
 # IDE / OS
 .idea/

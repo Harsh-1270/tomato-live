@@ -26,7 +26,9 @@ class WebhookSignatureVerifierTest {
                 new AppProperties.Cors(List.of("*")),
                 new AppProperties.Dispatch(3.0, 20, 30, false, 500, 20, 10, 1.5, 2.0),
                 new AppProperties.Location(60, 10000, 20000),
-                new AppProperties.RateLimit(true, 10.0, 20, 30.0, 60, 60.0, 120)
+                new AppProperties.RateLimit(true, 10.0, 20, 30.0, 60, 60.0, 120),
+                new AppProperties.Ai("gemini", "", "gemini-2.5-flash", "https://api.groq.com/openai/v1", "", "llama-3.3-70b-versatile", 5),
+                new AppProperties.Admin("", "", "Admin")
         );
         return new WebhookSignatureVerifier(props, Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -66,7 +68,9 @@ class WebhookSignatureVerifierTest {
                 new AppProperties.Cors(List.of("*")),
                 new AppProperties.Dispatch(3.0, 20, 30, false, 500, 20, 10, 1.5, 2.0),
                 new AppProperties.Location(60, 10000, 20000),
-                new AppProperties.RateLimit(true, 10.0, 20, 30.0, 60, 60.0, 120)
+                new AppProperties.RateLimit(true, 10.0, 20, 30.0, 60, 60.0, 120),
+                new AppProperties.Ai("gemini", "", "gemini-2.5-flash", "https://api.groq.com/openai/v1", "", "llama-3.3-70b-versatile", 5),
+                new AppProperties.Admin("", "", "Admin")
         );
         String forged = new WebhookSignatureVerifier(wrongProps, Clock.fixed(NOW, ZoneOffset.UTC))
                 .computeSignatureHeader(NOW.getEpochSecond(), raw);

@@ -100,6 +100,18 @@ app:
     orders-burst: 60
     default-refill-per-sec: 60.0
     default-burst: 120
+  ai:
+    provider: ${AI_PROVIDER:gemini}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    openai-compat-base-url: ${AI_BASE_URL:https://api.groq.com/openai/v1}
+    openai-compat-api-key: ${AI_API_KEY:}
+    openai-compat-model: ${AI_MODEL:llama-3.3-70b-versatile}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:8}
+  admin:
+    email: ${APP_ADMIN_EMAIL:}
+    password: ${APP_ADMIN_PASSWORD:}
+    name: ${APP_ADMIN_NAME:Tomato Ops Admin}
 
 logging:
   pattern:

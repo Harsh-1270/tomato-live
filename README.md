@@ -1,6 +1,6 @@
 # Tomato Live — Order Dispatch & Live Tracking Backend
 
-> **Status:** Day 2 complete (Redis GEO 5s pings, 60s offline sweeper, MySQL 8 `SKIP LOCKED` dispatch worker, lock-ordered accept with `NOW(6)`, batching, surge, Lua rate limiter, and G1 race tests).
+> **Status:** Day 3 complete (SSE tracking + dynamic ETA + Redis Pub/Sub, Gemini/Groq tool-calling AI support + delay classifier, Ops APIs + multiplexed `/api/ops/stream`, and zero-dependency G2 load simulator). Backend API contract is now frozen for Day 4 React SaaS UI & Contabo deploy.
 
 ## Structure
 - `backend/` — Java + Spring Boot 3.3 (Maven) modular monolith
