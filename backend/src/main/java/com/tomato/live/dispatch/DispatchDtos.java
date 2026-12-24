@@ -1,7 +1,9 @@
 package com.tomato.live.dispatch;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import com.tomato.live.order.OrderDtos;
 
 public final class DispatchDtos {
 
@@ -18,7 +20,11 @@ public final class DispatchDtos {
             Instant expiresAt,
             boolean batched,
             String batchWithOrderId,
-            Double detourKm
+            Double detourKm,
+            OrderDtos.Coordinates pickup,
+            OrderDtos.Coordinates drop,
+            String restaurantId,
+            BigDecimal total
     ) {}
 
     public record RiderOffersResponse(List<OfferSummary> offers) {}

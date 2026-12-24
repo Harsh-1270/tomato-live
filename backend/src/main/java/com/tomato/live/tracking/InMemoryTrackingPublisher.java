@@ -1,13 +1,14 @@
 package com.tomato.live.tracking;
 
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Direct in-process tracking fanout strictly for local 'test' profile runs without Redis.
+ * Direct in-process tracking fanout used only when app.redis.enabled=false
+ * (unit tests or local Windows preview without Redis).
  */
 @Component
-@Profile("test")
+@ConditionalOnProperty(prefix = "app.redis", name = "enabled", havingValue = "false")
 public class InMemoryTrackingPublisher implements TrackingPublisher {
 
     private final SseRegistry sseRegistry;

@@ -1,18 +1,18 @@
 package com.tomato.live.location;
 
 import com.tomato.live.common.GeoUtils;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory LocationStore used strictly under the 'test' profile when Docker/Redis
- * is unavailable locally. Semantics mirror RedisLocationStore 1:1.
+ * In-memory LocationStore used only when app.redis.enabled=false (e.g., unit tests
+ * or local Windows preview without Redis). Semantics mirror RedisLocationStore 1:1.
  */
 @Component
-@Profile("test")
+@ConditionalOnProperty(prefix = "app.redis", name = "enabled", havingValue = "false")
 public class InMemoryLocationStore implements LocationStore {
 
     private final ConcurrentHashMap<String, RiderLocation> locations = new ConcurrentHashMap<>();

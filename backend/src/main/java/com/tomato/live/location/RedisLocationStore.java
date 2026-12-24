@@ -1,7 +1,7 @@
 package com.tomato.live.location;
 
 import com.tomato.live.common.GeoUtils;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.geo.*;
 import org.springframework.data.redis.connection.RedisGeoCommands;
@@ -17,7 +17,7 @@ import java.util.*;
  * Every 5-second rider ping executes in a single pipelined round-trip with ZERO MySQL writes.
  */
 @Component
-@Profile("!test")
+@ConditionalOnProperty(prefix = "app.redis", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class RedisLocationStore implements LocationStore {
 
     public static final String GEO_KEY = "riders:geo";

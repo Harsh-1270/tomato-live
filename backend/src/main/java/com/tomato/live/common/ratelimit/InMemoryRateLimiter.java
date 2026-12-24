@@ -1,17 +1,17 @@
 package com.tomato.live.common.ratelimit;
 
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory token-bucket rate limiter used strictly under the 'test' profile
- * when running fast local tests without Docker/Redis.
+ * In-memory token-bucket rate limiter used only when app.redis.enabled=false
+ * (unit tests or local Windows preview without Redis).
  */
 @Component
-@Profile("test")
+@ConditionalOnProperty(prefix = "app.redis", name = "enabled", havingValue = "false")
 public class InMemoryRateLimiter implements RateLimiter {
 
     private static final class Bucket {

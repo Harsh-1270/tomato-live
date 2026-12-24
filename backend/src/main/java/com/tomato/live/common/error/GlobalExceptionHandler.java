@@ -1,11 +1,13 @@
 package com.tomato.live.common.error;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -16,9 +18,12 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestControllerAdvice
@@ -93,8 +98,23 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.CONFLICT, "Request conflicts with existing data constraints", request, List.of());
     }
 
+    @ExceptionHandler({AsyncRequestNotUsableException.class, AsyncRequestTimeoutException.class, IOException.class})
+    public void handleSseDisconnect(Exception ex, HttpServletRequest request) {
+        // Normal when a browser navigates away or closes an active SSE tracking tab
+        log.debug("Client disconnected or async stream closed on {}: {}", request.getRequestURI(), ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(
+            Exception ex,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) {
+        String contentType = response.getContentType();
+        if (response.isCommitted() || (contentType != null && contentType.startsWith(MediaType.TEXT_EVENT_STREAM_VALUE))) {
+            log.debug("Stream error after SSE response committed on {}: {}", request.getRequestURI(), ex.getMessage());
+            return null;
+        }
         log.error("Unhandled exception on {}", request.getRequestURI(), ex);
         return build(ErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred", request, List.of());
     }

@@ -43,6 +43,7 @@ public final class OrderDtos {
             List<OrderItem> items,
             Coordinates pickup,
             Coordinates drop,
+            Coordinates riderLocation,
             int prepTimeMinutes,
             String notes,
             Integer etaSeconds,

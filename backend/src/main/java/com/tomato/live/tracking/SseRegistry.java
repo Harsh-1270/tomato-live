@@ -89,7 +89,8 @@ public class SseRegistry {
         try {
             emitter.send(SseEmitter.event().name(eventName).data(payload));
             return true;
-        } catch (IOException | IllegalStateException ex) {
+        } catch (Exception ex) {
+            log.debug("SSE client send failed ({}): removing emitter", ex.getClass().getSimpleName());
             return false;
         }
     }
@@ -127,7 +128,8 @@ public class SseRegistry {
         try {
             emitter.send(SseEmitter.event().comment("keepalive"));
             return true;
-        } catch (IOException | IllegalStateException ex) {
+        } catch (Exception ex) {
+            log.debug("SSE keepalive failed ({}): removing emitter", ex.getClass().getSimpleName());
             return false;
         }
     }

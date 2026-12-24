@@ -18,6 +18,7 @@ spring:
       maximum-pool-size: 20
       minimum-idle: 5
       connection-timeout: 10000
+      connection-init-sql: "SET time_zone = '+00:00'"
   jpa:
     open-in-view: false
     hibernate:
@@ -80,7 +81,7 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   dispatch:
     initial-radius-km: 3.0
-    max-attempts: 20
+    max-attempts: 60
     offer-ttl-seconds: 30
     worker-enabled: true
     poll-interval-ms: 500
@@ -103,7 +104,7 @@ app:
   ai:
     provider: ${AI_PROVIDER:gemini}
     gemini-api-key: ${GEMINI_API_KEY:}
-    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     openai-compat-base-url: ${AI_BASE_URL:https://api.groq.com/openai/v1}
     openai-compat-api-key: ${AI_API_KEY:}
     openai-compat-model: ${AI_MODEL:llama-3.3-70b-versatile}

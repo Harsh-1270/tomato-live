@@ -466,6 +466,7 @@ public class OrderService {
                 items,
                 new OrderDtos.Coordinates(o.getPickupLat(), o.getPickupLng()),
                 new OrderDtos.Coordinates(o.getDropLat(), o.getDropLng()),
+                loc != null ? new OrderDtos.Coordinates(loc.lat(), loc.lng()) : null,
                 o.getPrepTimeMinutes(),
                 o.getNotes(),
                 etaSec,

@@ -152,7 +152,7 @@ public class AiSupportService {
             List<String> toolCallsUsed,
             Map<String, Object> collectedFacts
     ) throws Exception {
-        String model = (ai.geminiModel() == null || ai.geminiModel().isBlank()) ? "gemini-2.5-flash" : ai.geminiModel();
+        String model = (ai.geminiModel() == null || ai.geminiModel().isBlank()) ? "gemini-3.5-flash-lite" : ai.geminiModel();
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + ai.geminiApiKey();
 
         List<Map<String, Object>> contents = new ArrayList<>();

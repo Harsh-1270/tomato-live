@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -58,6 +59,7 @@ public class DispatchService {
     private final RouteBatcher routeBatcher;
     private final SurgeService surgeService;
     private final DbClock dbClock;
+    private final Clock clock;
     private final AppProperties properties;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate requiresNewTx;
@@ -72,6 +74,7 @@ public class DispatchService {
             RouteBatcher routeBatcher,
             SurgeService surgeService,
             DbClock dbClock,
+            Clock clock,
             AppProperties properties,
             ApplicationEventPublisher eventPublisher,
             PlatformTransactionManager txManager
@@ -85,6 +88,7 @@ public class DispatchService {
         this.routeBatcher = routeBatcher;
         this.surgeService = surgeService;
         this.dbClock = dbClock;
+        this.clock = clock;
         this.properties = properties;
         this.eventPublisher = eventPublisher;
         this.requiresNewTx = new TransactionTemplate(txManager);
@@ -185,7 +189,8 @@ public class DispatchService {
         // Riders who already received an offer for this order (or contended this tick) are skipped
         Set<String> alreadyOffered = new HashSet<>(offerRepository.findOfferedRiderIdsByOrderId(order.getId()));
         alreadyOffered.addAll(skippedThisTick);
-        long minLastSeenMs = dbNow.toEpochMilli() - (properties.location().offlineThresholdSeconds() * 1000L);
+        // Use the SAME UTC Clock that LocationService stamped lastSeenMs with (immune to DB OS timezone skew!)
+        long minLastSeenMs = clock.millis() - (properties.location().offlineThresholdSeconds() * 1000L);
 
         List<LocationStore.NearbyRider> nearby = locationStore.findNearbyOnline(
                 order.getPickupLat(), order.getPickupLng(), radiusKm, 50, minLastSeenMs
@@ -240,16 +245,21 @@ public class DispatchService {
 
             OfferCreatedEvent evt = new OfferCreatedEvent(offerId, order.getId(), rider.getId(), cand.batched(), expiresAt);
             afterCommit(() -> eventPublisher.publishEvent(evt));
+            log.info("Created offer {} for order {} -> rider {} ({} km, batched={})",
+                    offerId, order.getId(), rider.getId(), round2(cand.distanceKm()), cand.batched());
             return StepResult.offeredOk();
         }
 
-        // No eligible rider right now: expand radius & schedule retry
+        // No eligible rider right now: expand radius & retry with capped backoff (~8 min total window)
         double nextRadius = radiusForAttempt(job.getAttempt() + 1, properties.dispatch().initialRadiusKm());
+        long backoffSec = job.getAttempt() < 10 ? NO_RIDER_RETRY_SECONDS : (job.getAttempt() < 25 ? 5L : 10L);
         if (job.getAttempt() + 1 >= job.getMaxAttempts()) {
             job.markExhausted("No available rider found within " + radiusKm + " km after " + (job.getAttempt() + 1) + " attempts", dbNow);
             log.warn("Dispatch exhausted for order {} after {} attempts", order.getId(), job.getAttempt());
         } else {
-            job.scheduleRetry(dbNow.plusSeconds(NO_RIDER_RETRY_SECONDS), priority, nextRadius, "NO_RIDER_AVAILABLE", dbNow);
+            log.info("No online rider for order {} within {} km (attempt {}/{}, retry in {}s)",
+                    order.getId(), radiusKm, job.getAttempt() + 1, job.getMaxAttempts(), backoffSec);
+            job.scheduleRetry(dbNow.plusSeconds(backoffSec), priority, nextRadius, "NO_RIDER_AVAILABLE", dbNow);
         }
         dispatchJobRepository.save(job);
         return StepResult.stop();
@@ -334,11 +344,23 @@ public class DispatchService {
     public DispatchDtos.RiderOffersResponse getActiveOffersForRider(String riderId, JwtPrincipal principal) {
         authorizeRiderOrAdmin(riderId, principal);
         Instant dbNow = dbClock.now();
-        List<DispatchDtos.OfferSummary> list = offerRepository.findActivePendingByRider(riderId, dbNow).stream()
-                .map(o -> new DispatchDtos.OfferSummary(
-                        o.getId(), o.getOrderId(), o.getDistanceKm(), o.getExpiresAt(),
-                        o.isBatched(), o.getBatchWithOrderId(), o.getDetourKm()
-                ))
+        List<DispatchOffer> pending = offerRepository.findActivePendingByRider(riderId, dbNow);
+        Map<String, Order> ordersById = pending.isEmpty()
+                ? Map.of()
+                : orderRepository.findAllById(pending.stream().map(DispatchOffer::getOrderId).toList()).stream()
+                        .collect(Collectors.toMap(Order::getId, o -> o));
+        List<DispatchDtos.OfferSummary> list = pending.stream()
+                .map(o -> {
+                    Order ord = ordersById.get(o.getOrderId());
+                    return new DispatchDtos.OfferSummary(
+                            o.getId(), o.getOrderId(), o.getDistanceKm(), o.getExpiresAt(),
+                            o.isBatched(), o.getBatchWithOrderId(), o.getDetourKm(),
+                            ord != null ? new OrderDtos.Coordinates(ord.getPickupLat(), ord.getPickupLng()) : null,
+                            ord != null ? new OrderDtos.Coordinates(ord.getDropLat(), ord.getDropLng()) : null,
+                            ord != null ? ord.getRestaurantId() : null,
+                            ord != null ? ord.getTotal() : null
+                    );
+                })
                 .toList();
         return new DispatchDtos.RiderOffersResponse(list);
     }

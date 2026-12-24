@@ -4,6 +4,8 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
+    hikari:
+      connection-init-sql: ""
   jpa:
     hibernate:
       ddl-auto: create-drop
@@ -23,6 +25,8 @@ management:
       enabled: false
 
 app:
+  redis:
+    enabled: false
   jwt:
     secret: test_only_tomato_live_jwt_secret_key_at_least_32_bytes_long!
     ttl-minutes: 60
@@ -56,7 +60,7 @@ app:
   ai:
     provider: gemini
     gemini-api-key: ""
-    gemini-model: gemini-2.5-flash
+    gemini-model: gemini-3.5-flash-lite
     openai-compat-base-url: https://api.groq.com/openai/v1
     openai-compat-api-key: ""
     openai-compat-model: llama-3.3-70b-versatile
