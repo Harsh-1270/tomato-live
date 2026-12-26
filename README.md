@@ -98,10 +98,13 @@ Templates provided at [`deploy/.env.example`](deploy/.env.example) and [`Deploym
 ---
 
 ## Test Logins & Trying It Live
-No hardcoded production passwords are stored in this repository. To test every role cleanly on **`https://tomato.brightwavesol.com`**:
+To test every role cleanly on **`https://tomato.brightwavesol.com`**:
+- **Admin (`/ops` Command Center — demo sandbox only):**
+  - Email: `admin@tomato.local`
+  - Password: `1234`
+  - *(Open `/ops` → **Sign in as Admin**. Demo-only account isolated to this app's sandbox DB; rotate/disable after evaluation.)*
 - **Instant multi-role sandbox (recommended):** Open the web console and click **Quick Sandbox** in the bottom-left sidebar — calls `POST /api/eval/actors` to create live `CUSTOMER`, `RESTAURANT`, and `RIDER` sessions with JWTs near Bengaluru (`12.9716, 77.5946`).
 - **Self-register any user role:** Open **Sign In / Manage Roles → Register**, or call `POST /api/auth/register` with `{ "email", "password", "name", "role": "CUSTOMER" | "RESTAURANT" | "RIDER" }`.
-- **Admin (`/ops` Command Center):** Sign in using your deployed `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD` environment variables.
 - **Automated eval contract:** `POST /api/eval/actors` is enabled (`EVAL_ENDPOINTS_ENABLED=true`) and `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`.
 
 ---
