@@ -8,24 +8,9 @@ A real-time order dispatch and live tracking system built with **Java Spring Boo
 
 ## Architecture
 
-```text
-React SaaS Console (/ops, /track, /kitchen, /rider)
-          │   REST + Authorization Bearer SSE
-          ▼
-Spring Boot 3 API (Java 17 local / Java 21 virtual threads in Docker)
-   ├── auth/      Stateless HS256 JWT (CUSTOMER, RESTAURANT, RIDER, ADMIN)
-   ├── eval/      Flag-gated POST /api/eval/actors (riders start OFFLINE)
-   ├── order/     State machine, Idempotency-Key SHA-256 store, MySQL outbox
-   ├── payment/   Raw-byte HMAC-SHA256 webhook, replay window, UNIQUE(event_id)
-   ├── location/  Redis GEO pipelined 5s pings, 60s offline sweeper, batch flusher
-   ├── dispatch/  FOR UPDATE SKIP LOCKED worker, lock-ordered accept, batching, surge
-   ├── tracking/  Redis Pub/Sub fanout, SSE streams, phase-aware dynamic ETA
-   ├── support/   Gemini/Groq tool-calling AI + deterministic fallback + delay classifier
-   └── ops/       Admin dashboard APIs + multiplexed GET /api/ops/stream SSE
-          │
-          ├── MySQL 8.0 (InnoDB, generated-column UNIQUE safety nets, CHECK capacity)
-          └── Redis 7   (GEO, last_seen ZSET, Pub/Sub, Lua token-bucket rate limiter)
-```
+![Tomato Live System Architecture](docs/architecture-diagram.png)
+
+*Full data model, lifecycle flow, concurrency guarantees, and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md).*
 
 ---
 
@@ -100,10 +85,48 @@ node simulator/simulate.mjs --url http://localhost:8080 --riders 100 --orders 30
 ---
 
 ## Required Environment Variables (Deployment)
+Templates provided at [`deploy/.env.example`](deploy/.env.example) and [`Deployment/application.properties.example`](Deployment/application.properties.example) (no secrets committed).
+
 - `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` (MySQL 8 with `createDatabaseIfNotExist=true`)
-- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
+- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` (`app.redis.enabled=true` in production; `false` optional only for local dev without Redis)
 - `JWT_SECRET` (≥ 32 random chars)
 - `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`
 - `EVAL_ENDPOINTS_ENABLED=true`
-- `AI_PROVIDER=gemini`, `GEMINI_API_KEY=<free key>` *(or `AI_PROVIDER=openai_compat` with Groq `AI_BASE_URL`/`AI_API_KEY`)*
+- `AI_PROVIDER=gemini`, `GEMINI_API_KEY=<free key>`, `GEMINI_MODEL=gemini-3.5-flash-lite` *(or `AI_PROVIDER=openai_compat` with Groq `AI_BASE_URL`/`AI_API_KEY`)*
 - `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` *(bootstraps Ops Command Center admin login)*
+
+---
+
+## Test Logins & Trying It Live
+No hardcoded production passwords are stored in this repository. To test every role cleanly on **`https://tomato.brightwavesol.com`**:
+- **Instant multi-role sandbox (recommended):** Open the web console and click **Quick Sandbox** in the bottom-left sidebar — calls `POST /api/eval/actors` to create live `CUSTOMER`, `RESTAURANT`, and `RIDER` sessions with JWTs near Bengaluru (`12.9716, 77.5946`).
+- **Self-register any user role:** Open **Sign In / Manage Roles → Register**, or call `POST /api/auth/register` with `{ "email", "password", "name", "role": "CUSTOMER" | "RESTAURANT" | "RIDER" }`.
+- **Admin (`/ops` Command Center):** Sign in using your deployed `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD` environment variables.
+- **Automated eval contract:** `POST /api/eval/actors` is enabled (`EVAL_ENDPOINTS_ENABLED=true`) and `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`.
+
+---
+
+## Feature Status
+
+| Requirement | Status | Implementation |
+| :--- | :--- | :--- |
+| **M1** Auth, roles, validation, consistent errors | Done | Stateless HS256 JWT (`CUSTOMER`, `RESTAURANT`, `RIDER`, `ADMIN`), `GlobalExceptionHandler`, `/docs` |
+| **M2** Order state machine & idempotency | Done | `OrderStateMachine`, SHA-256 `Idempotency-Key` store (`422` on payload mismatch), replay header |
+| **M3** Rider locations & 60s offline detection | Done | Pipelined Redis 7 `GEO` + `last_seen` ZSET, query-time cutoff + 10s sweeper + 20s DB flush |
+| **M4** Safe async dispatch & 30s offer timeout | Done | `FOR UPDATE SKIP LOCKED` outbox worker, DAG lock order, generated-column `UNIQUE`, DB-clock `409 OFFER_EXPIRED` |
+| **M5** Live SSE tracking & dynamic ETA | Done | Redis Pub/Sub → unbuffered SSE (`/api/orders/:id/track`), phase-aware Haversine ETA |
+| **M6** Signed idempotent payment webhook | Done | Raw-byte HMAC-SHA256, 5-min replay check (`401`), `UNIQUE(event_id)`, `BigDecimal` total check |
+| **M7** Grounded AI support & ops delay reasons | Done | `POST /api/support/ask` with 4 read-only IDOR-safe tools, Gemini `3.5-flash-lite` + deterministic fallback, `DelayClassifier` |
+| **G1** Dispatch race integration tests | Done | 50-thread accept race, late-accept expiry, idempotency, webhook forgery/replay (`37/37` local runnable + 2 Testcontainers tests) |
+| **G2** Load simulator (100 riders, 300 orders) | Done | `simulator/simulate.mjs` — live Contabo run: **300/300 accepted, 0 double assignments, 0 HTTP errors** |
+| **Bonus 1** 2-order route batching | Done | `RouteBatcher` (pickup ≤ 1.5 km, detour ≤ 2.0 km) — **9 batched offers accepted live** |
+| **Bonus 2** Surge-aware assignment | Done | `SurgeService` (Geohash-5 demand/supply ratio boosts priority & zone drain penalty) |
+| **Bonus 3** Rate limiting | Done | Atomic Redis Lua token bucket per actor/IP (exempts webhooks, eval hooks, docs, health) |
+
+---
+
+## AI Usage Log
+- **Runtime AI inside the app (`M7`):** Uses **Google Gemini (`gemini-3.5-flash-lite`)** via REST function calling against 4 strictly read-only, ownership-checked tools (`get_order_status`, `get_order_timeline`, `get_delivery_eta`, `get_rider_tracking_health`). If the LLM API is unavailable or rate-limited, a deterministic tool-backed formatter answers strictly from real database/Redis facts without inventing statuses.
+- **Development assistance:** Built iteratively with AI coding assistance for scaffolding boilerplate, React UI polish, Flyway/MySQL 8 syntax checks, and test/deployment scripts. All architectural choices (MySQL 8 generated-column uniqueness, DAG lock ordering, scalar `OfferPreview` fix for Hibernate L1 cache races, Redis pipelined location store, Contabo Nginx unbuffered SSE setup) were reviewed, debugged against live runs, and verified via automated tests and the 300-order production simulator.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full system diagram, ER data model, concurrency guarantees, and trade-offs.
