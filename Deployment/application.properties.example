@@ -1,0 +1,104 @@
+# =====================================================================
+# Tomato Live — Standalone Contabo VPS Configuration
+# =====================================================================
+# This file is loaded externally via:
+#   --spring.config.additional-location=file:./application.properties
+# Edit ONLY the values marked CHANGE_ME before starting Run_TomatoLive.bat.
+# Keep this file out of GitHub (already gitignored).
+
+server.port=8090
+server.forward-headers-strategy=framework
+server.shutdown=graceful
+server.error.include-stacktrace=never
+server.error.include-message=never
+
+# Serve the React SaaS frontend straight from ./static/ while keeping Swagger UI (/docs)
+spring.web.resources.static-locations=file:./static/,classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/
+
+# Logging (rotates inside ./logs/)
+logging.file.name=logs/tomato-live.log
+logging.logback.rollingpolicy.max-file-size=20MB
+logging.logback.rollingpolicy.max-history=14
+
+# Jackson (must match API contract — SNAKE_CASE)
+spring.jackson.property-naming-strategy=SNAKE_CASE
+spring.jackson.default-property-inclusion=non_null
+spring.jackson.serialization.write-dates-as-timestamps=false
+
+# MySQL 8.0 (InnoDB, UTC) — DB auto-creates on startup!
+spring.datasource.url=jdbc:mysql://localhost:3306/tomato_live?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+spring.datasource.username=root
+spring.datasource.password=CHANGE_ME_MYSQL_PASSWORD
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+spring.datasource.hikari.maximum-pool-size=20
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.connection-timeout=10000
+spring.datasource.hikari.connection-init-sql=SET time_zone = '+00:00'
+
+spring.jpa.open-in-view=false
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.properties.hibernate.jdbc.time_zone=UTC
+spring.flyway.enabled=true
+spring.flyway.baseline-on-migrate=false
+spring.flyway.locations=classpath:db/migration
+
+# Redis 7: set to true if Redis 7 / Memurai is running on port 6379 on this VPS
+app.redis.enabled=false
+spring.data.redis.host=localhost
+spring.data.redis.port=6379
+spring.data.redis.password=
+spring.data.redis.timeout=3000ms
+management.health.redis.enabled=false
+
+# OpenAPI / Swagger UI (unauthenticated at /docs)
+springdoc.api-docs.path=/v3/api-docs
+springdoc.swagger-ui.path=/docs
+springdoc.swagger-ui.operations-sorter=method
+springdoc.swagger-ui.tags-sorter=alpha
+springdoc.swagger-ui.try-it-out-enabled=true
+
+# Security & Evaluation Hooks (EXACT values required by the hackathon brief)
+app.jwt.secret=CHANGE_ME_RANDOM_SECRET_AT_LEAST_32_CHARS
+app.jwt.ttl-minutes=1440
+app.payment.webhook-secret=whsec_aiopen_r2_test
+app.payment.replay-tolerance-seconds=300
+app.eval.enabled=true
+
+# CORS — include your public Contabo URL/domain and localhost
+app.cors.allowed-origins=http://213.136.65.55:8090,http://localhost:8090
+
+# Dispatch Engine
+app.dispatch.initial-radius-km=3.0
+app.dispatch.max-attempts=60
+app.dispatch.offer-ttl-seconds=30
+app.dispatch.worker-enabled=true
+app.dispatch.poll-interval-ms=500
+app.dispatch.batch-size=20
+app.dispatch.lease-seconds=10
+app.dispatch.batch-max-pickup-km=1.5
+app.dispatch.batch-max-detour-km=2.0
+
+# Rider Location Store
+app.location.offline-threshold-seconds=60
+app.location.sweep-interval-ms=10000
+app.location.flush-interval-ms=20000
+
+# Rate Limiting
+app.rate-limit.enabled=true
+app.rate-limit.location-refill-per-sec=10.0
+app.rate-limit.location-burst=20
+app.rate-limit.orders-refill-per-sec=30.0
+app.rate-limit.orders-burst=60
+app.rate-limit.default-refill-per-sec=60.0
+app.rate-limit.default-burst=120
+
+# Grounded AI Support (Google Gemini Free Tier)
+app.ai.provider=gemini
+app.ai.gemini-api-key=CHANGE_ME_GEMINI_API_KEY
+app.ai.gemini-model=gemini-3.5-flash-lite
+app.ai.timeout-seconds=8
+
+# Bootstrap ADMIN account for the /ops Dispatch Command Center
+app.admin.email=admin@tomato.local
+app.admin.password=CHANGE_ME_ADMIN_PASSWORD
+app.admin.name=Tomato Ops Admin

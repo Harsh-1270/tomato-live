@@ -47,6 +47,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
+        if (!path.startsWith("/api/")) {
+            return true;
+        }
         return path.startsWith("/api/payments/webhook")
                 || path.startsWith("/api/eval/")
                 || path.startsWith("/docs")

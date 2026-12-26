@@ -1,0 +1,17 @@
+[Unit]
+Description=Tomato Live Backend & Web Console
+After=network.target mysql.service redis-server.service
+Wants=mysql.service redis-server.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tomato-live
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/tomato-live/TomatoLiveBackend.jar --spring.config.additional-location=file:/opt/tomato-live/application.properties
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

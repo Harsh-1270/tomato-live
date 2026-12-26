@@ -57,6 +57,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/", "/index.html", "/favicon.ico", "/assets/**",
+                                "/ops", "/track", "/track/*", "/kitchen", "/rider"
+                        ).permitAll()
                         .requestMatchers(
                                 "/docs", "/docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html",

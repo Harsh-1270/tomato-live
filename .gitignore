@@ -23,6 +23,12 @@ application-local.properties
 **/application-local.yml
 **/application-local.properties
 
+# Standalone deployment runtime artifacts & secrets
+Deployment/application.properties
+Deployment/logs/
+Deployment/static/
+Deployment/*.jar
+
 # IDE / OS
 .idea/
 *.iml

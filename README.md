@@ -2,7 +2,7 @@
 
 A real-time order dispatch and live tracking system built with **Java Spring Boot 3 (Maven)**, **MySQL 8 (InnoDB)**, **Redis 7**, **Server-Sent Events (SSE)**, **grounded AI tool-calling support**, and a **React + TypeScript + Tailwind + Leaflet** SaaS operations console.
 
-> **Status:** Day 4 frontend & backend feature-complete. Contabo `Deployment/` bundle will be added after UI design sign-off.
+> **Live Deployment:** [https://tomato.brightwavesol.com](https://tomato.brightwavesol.com) · **OpenAPI Docs:** [https://tomato.brightwavesol.com/docs](https://tomato.brightwavesol.com/docs) · **Health:** [https://tomato.brightwavesol.com/actuator/health](https://tomato.brightwavesol.com/actuator/health)
 
 ---
 
@@ -84,6 +84,18 @@ Open **`http://localhost:5173`** (`VITE_API_BASE_URL` defaults to the Vite `/api
 ```powershell
 node simulator/simulate.mjs --url http://localhost:8080 --riders 100 --orders 300 --duration 120
 ```
+
+#### Live Contabo VPS Benchmark (MySQL 8.0 + Redis 7, 100 riders, 300 orders / 120s)
+| Metric | Result |
+| :--- | :--- |
+| Orders created / READY / ACCEPTED | **300 / 300 / 300** (100%) |
+| Orders DELIVERED | **299 / 300** (99.7% within 25s drain) |
+| Batched offers accepted (Bonus #1) | **9** |
+| SSE snapshot verified | **YES** |
+| Dispatch latency (`p50` / `p95` / `p99`) | **5105 ms / 7893 ms / 23311 ms** *(includes network RTT & poll interval)* |
+| **Double assignments** | **0** |
+| **Capacity violations** | **0** |
+| **HTTP errors** | **0** |
 
 ---
 
